@@ -189,10 +189,16 @@
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
+      transition: opacity 0.2s, background 0.2s;
     }
 
     .scan-btn:hover {
       background: #7dd3fc;
+    }
+
+    .scan-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
 
     /* Result Box */
@@ -203,6 +209,15 @@
       border-radius: 10px;
       background: #0b1120;
       border: 1px solid #334155;
+    }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
     }
 
     .badge {
@@ -216,6 +231,101 @@
     .HIGH { background: #dc2626; color: #ffffff; border: 1px solid #dc2626; }
     .MEDIUM { background: #eab308; color: #0f172a; border: 1px solid #eab308; }
     .LOW { background: #16a34a; color: #ffffff; border: 1px solid #16a34a; }
+
+    .category-badge {
+      display: none;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.14);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+
+    /* Hybrid AI Score Section */
+    .score-section {
+      display: none;
+      margin: 12px 0;
+      padding: 12px;
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+    }
+
+    .score-bar-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .score-item {
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .score-item span {
+      display: block;
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 2px;
+    }
+
+    .score-item strong {
+      font-size: 15px;
+      color: #f8fafc;
+    }
+
+    .ai-box {
+      display: none;
+      margin: 12px 0;
+      padding: 10px 12px;
+      background: rgba(56, 189, 248, 0.08);
+      border-left: 3px solid #38bdf8;
+      border-radius: 6px;
+    }
+
+    .ai-box-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #38bdf8;
+      margin-bottom: 4px;
+    }
+
+    .ai-box-text {
+      font-size: 13px;
+      color: #e2e8f0;
+      line-height: 1.5;
+    }
 
     .result-box ul {
       margin-top: 10px;
@@ -369,17 +479,50 @@
         <div id="urlSection">
           <div class="input-row">
             <input type="text" id="urlInput" placeholder="Paste URL here (e.g. https://example.com)" />
-            <button type="button" class="scan-btn" onclick="scanURL()">Scan URL</button>
+            <button type="button" id="urlScanBtn" class="scan-btn" onclick="scanURL()">Scan URL</button>
           </div>
         </div>
 
         <div id="msgSection" style="display: none;">
           <textarea id="msgInput" placeholder="Paste suspicious SMS, WhatsApp, or Email text..."></textarea>
-          <button type="button" class="scan-btn" style="width: 100%;" onclick="scanMessage()">Scan Message</button>
+          <button type="button" id="msgScanBtn" class="scan-btn" style="width: 100%;" onclick="scanMessage()">Scan Message with AI</button>
         </div>
 
         <div id="resultBox" class="result-box">
-          <div id="riskBadge" class="badge"></div>
+          <div class="result-header">
+            <div id="riskBadge" class="badge"></div>
+            <div id="categoryBadge" class="category-badge"></div>
+          </div>
+
+          <div id="scoreSection" class="score-section">
+            <div class="score-bar-header">
+              <span>Hybrid Threat Score</span>
+              <strong id="finalScoreText">0 / 100</strong>
+            </div>
+            <div class="progress-track">
+              <div id="progressFill" class="progress-fill"></div>
+            </div>
+            <div class="score-grid">
+              <div class="score-item">
+                <span>Final Score</span>
+                <strong id="valFinal">-</strong>
+              </div>
+              <div class="score-item">
+                <span>Rule Score</span>
+                <strong id="valRule">-</strong>
+              </div>
+              <div class="score-item">
+                <span>Gemini AI</span>
+                <strong id="valAi">-</strong>
+              </div>
+            </div>
+          </div>
+
+          <div id="aiBox" class="ai-box">
+            <div id="aiBoxTitle" class="ai-box-title">Gemini AI Analysis</div>
+            <div id="aiExplanation" class="ai-box-text"></div>
+          </div>
+
           <div id="checkedText" style="margin-top: 8px; font-size: 13px; color: #94a3b8; word-break: break-word;"></div>
           <ul id="warningsList"></ul>
         </div>
@@ -451,19 +594,64 @@
       }
     }
 
-    function showResult(label, text, riskLevel, warnings) {
+    function showResult(label, text, data) {
       const resultBox = document.getElementById("resultBox");
       const riskBadge = document.getElementById("riskBadge");
+      const categoryBadge = document.getElementById("categoryBadge");
+      const scoreSection = document.getElementById("scoreSection");
+      const progressFill = document.getElementById("progressFill");
+      const finalScoreText = document.getElementById("finalScoreText");
+      const aiBox = document.getElementById("aiBox");
+      const aiBoxTitle = document.getElementById("aiBoxTitle");
+      const aiExplanation = document.getElementById("aiExplanation");
       const checkedText = document.getElementById("checkedText");
       const warningsList = document.getElementById("warningsList");
 
+      const riskLevel = (data.risk_level || "LOW").toUpperCase();
       riskBadge.textContent = "RISK: " + riskLevel;
       riskBadge.className = "badge " + riskLevel;
+
+      // Scam Category Badge
+      if (data.scam_category) {
+        categoryBadge.textContent = data.scam_category;
+        categoryBadge.style.display = "inline-block";
+      } else {
+        categoryBadge.style.display = "none";
+      }
+
+      // Hybrid Score Bar & Breakdown
+      if (typeof data.final_score === "number") {
+        scoreSection.style.display = "block";
+        finalScoreText.textContent = `${data.final_score} / 100`;
+        progressFill.style.width = `${data.final_score}%`;
+        progressFill.style.background =
+          riskLevel === "HIGH" ? "#dc2626" :
+          riskLevel === "MEDIUM" ? "#eab308" : "#16a34a";
+
+        document.getElementById("valFinal").textContent = data.final_score;
+        document.getElementById("valRule").textContent = data.rule_score ?? "-";
+        document.getElementById("valAi").textContent = data.ai_enabled ? data.ai_score : "OFF";
+      } else {
+        scoreSection.style.display = "none";
+      }
+
+      // Gemini AI Explanation
+      if (data.explanation) {
+        aiBox.style.display = "block";
+        aiBoxTitle.textContent = data.ai_enabled
+          ? "Gemini AI Analysis"
+          : "Analysis Note (Fallback)";
+        aiExplanation.textContent = data.explanation;
+      } else {
+        aiBox.style.display = "none";
+      }
+
       checkedText.textContent = label + ": " + text;
 
       warningsList.innerHTML = "";
-      if (!warnings || warnings.length === 0) {
-        warningsList.innerHTML = "<li>No major threats detected.</li>";
+      const warnings = data.warnings || [];
+      if (warnings.length === 0) {
+        warningsList.innerHTML = "<li>No rule-based warnings detected.</li>";
       } else {
         warnings.forEach(w => {
           const li = document.createElement("li");
@@ -479,6 +667,10 @@
       const url = document.getElementById("urlInput").value.trim();
       if (!url) return alert("Please enter a URL first!");
 
+      const btn = document.getElementById("urlScanBtn");
+      btn.disabled = true;
+      btn.textContent = "Scanning...";
+
       try {
         const response = await fetch(`${API_BASE}/check-url`, {
           method: "POST",
@@ -486,16 +678,23 @@
           body: JSON.stringify({ url })
         });
         const data = await response.json();
-        showResult("Checked URL", data.url || url, data.risk_level, data.warnings);
+        showResult("Checked URL", data.url || url, data);
         refreshAll();
       } catch (error) {
         alert("Backend se connect nahi ho paya!");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Scan URL";
       }
     }
 
     async function scanMessage() {
       const message = document.getElementById("msgInput").value.trim();
       if (!message) return alert("Please enter a message first!");
+
+      const btn = document.getElementById("msgScanBtn");
+      btn.disabled = true;
+      btn.textContent = "Analyzing with Gemini AI...";
 
       try {
         const response = await fetch(`${API_BASE}/check-message`, {
@@ -504,10 +703,13 @@
           body: JSON.stringify({ message })
         });
         const data = await response.json();
-        showResult("Checked Message", message, data.risk_level, data.warnings);
+        showResult("Checked Message", message, data);
         refreshAll();
       } catch (error) {
         alert("Backend se connect nahi ho paya!");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Scan Message with AI";
       }
     }
 
