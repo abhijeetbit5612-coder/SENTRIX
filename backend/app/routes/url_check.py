@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
 from app.core.logger import logger
+from app.core.database import save_scan
 
 router = APIRouter()
 
@@ -31,6 +32,8 @@ def check_url(data: URLRequest):
         risk_level = "MEDIUM"
     else:
         risk_level = "HIGH"
+
+    save_scan("URL", url, risk_level, warnings)
 
     return {
         "url": url,
